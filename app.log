@@ -1,0 +1,30 @@
+ * Serving Flask app 'app'
+ * Debug mode: on
+WARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.
+ * Running on http://127.0.0.1:5000
+Press CTRL+C to quit
+ * Restarting with watchdog (inotify)
+ * Debugger is active!
+ * Debugger PIN: 624-155-197
+127.0.0.1 - - [10/Mar/2026 01:07:56] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [10/Mar/2026 01:07:57] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [10/Mar/2026 01:08:22] "POST /detect-image HTTP/1.1" 200 -
+127.0.0.1 - - [10/Mar/2026 01:08:22] "GET /static/results/5abbd0babdc34b1fa973a0b9b18386c4.jpg HTTP/1.1" 200 -
+127.0.0.1 - - [10/Mar/2026 01:08:27] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [10/Mar/2026 01:08:55] "POST /detect-image HTTP/1.1" 200 -
+127.0.0.1 - - [10/Mar/2026 01:08:55] "GET /static/results/c04561a8c1b64a79a684c08d40e1a7e8.jpg HTTP/1.1" 200 -
+127.0.0.1 - - [10/Mar/2026 01:09:00] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [10/Mar/2026 01:09:11] "POST /detect-image HTTP/1.1" 200 -
+127.0.0.1 - - [10/Mar/2026 01:09:11] "GET /static/results/ffaa1c855f554afb8b54e891923b4f8a.jpg HTTP/1.1" 200 -
+127.0.0.1 - - [10/Mar/2026 01:09:17] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [10/Mar/2026 01:09:27] "POST /detect-image HTTP/1.1" 200 -
+127.0.0.1 - - [10/Mar/2026 01:09:27] "GET /static/results/cd0de95dec26446da0fe06ddfb4ec71a.jpg HTTP/1.1" 200 -
+127.0.0.1 - - [10/Mar/2026 01:09:33] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [10/Mar/2026 01:09:41] "POST /detect-image HTTP/1.1" 200 -
+127.0.0.1 - - [10/Mar/2026 01:09:41] "GET /static/results/c97291073d2048e8bde1eefb1b0b6eb2.jpg HTTP/1.1" 200 -
+127.0.0.1 - - [10/Mar/2026 01:09:49] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [10/Mar/2026 01:10:10] "POST /detect-image HTTP/1.1" 200 -
+127.0.0.1 - - [10/Mar/2026 01:10:10] "GET /static/results/44d2b030a42144d8b3ff9d26cc238719.jpg HTTP/1.1" 200 -
+127.0.0.1 - - [10/Mar/2026 01:10:13] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [10/Mar/2026 01:10:30] "POST /detect-image HTTP/1.1" 200 -
+127.0.0.1 - - [10/Mar/2026 01:10:30] "GET /static/results/8e2fc7711231414d8528a5402f4eac42.jpg HTTP/1.1" 200 -

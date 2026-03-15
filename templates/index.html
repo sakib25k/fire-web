@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fire Detection AI - YOLOv11</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1000px;
+      width: 100%;
+    }
+
+    .header {
+      text-align: center;
+      color: white;
+      margin-bottom: 50px;
+    }
+
+    .header h1 {
+      font-size: 3em;
+      margin-bottom: 10px;
+      text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+      animation: slideDown 0.8s ease;
+    }
+
+    .header p {
+      font-size: 1.1em;
+      opacity: 0.9;
+      animation: fadeIn 1s ease;
+    }
+
+    @keyframes slideDown {
+      from {
+        transform: translateY(-30px);
+        opacity: 0;
+      }
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+
+    .content {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 30px;
+      animation: fadeIn 1.2s ease;
+    }
+
+    .card {
+      background: white;
+      border-radius: 15px;
+      padding: 40px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+      min-height: 450px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .card:hover {
+      transform: translateY(-10px);
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.4);
+    }
+
+    .card-icon {
+      font-size: 3em;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+
+    .card h2 {
+      color: #333;
+      margin-bottom: 10px;
+      font-size: 1.8em;
+    }
+
+    .card p {
+      color: #666;
+      margin-bottom: 30px;
+      font-size: 0.95em;
+      line-height: 1.5;
+    }
+
+    form {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .file-input-wrapper {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .file-input-wrapper input[type="file"] {
+      display: none;
+    }
+
+    .file-input-label {
+      display: block;
+      padding: 20px;
+      background: #f0f4ff;
+      border: 2px dashed #667eea;
+      border-radius: 10px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      font-weight: 500;
+      color: #667eea;
+    }
+
+    .file-input-label:hover {
+      background: #e8edff;
+      border-color: #764ba2;
+      color: #764ba2;
+    }
+
+    .file-name {
+      margin-top: 10px;
+      font-size: 0.9em;
+      color: #666;
+      font-style: italic;
+    }
+
+    button {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      padding: 15px 30px;
+      border-radius: 10px;
+      font-size: 1em;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+    }
+
+    button:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 15px 35px rgba(102, 126, 234, 0.6);
+    }
+
+    button:active {
+      transform: translateY(-1px);
+    }
+
+    .hint {
+      font-size: 0.85em;
+      color: #999;
+      margin-top: 15px;
+    }
+
+    @media (max-width: 768px) {
+      .content {
+        grid-template-columns: 1fr;
+      }
+
+      .header h1 {
+        font-size: 2em;
+      }
+
+      .card {
+        padding: 30px 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🔥 Fire Detection AI</h1>
+      <p>Advanced YOLOv11 Real-time Detection System</p>
+    </div>
+
+    <div class="content">
+      <!-- Image Upload Card -->
+      <div class="card">
+        <div class="card-icon">🖼️</div>
+        <h2>Image Detection</h2>
+        <p>Upload an image to detect fire and flames instantly</p>
+
+        <form action="/detect-image" method="POST" enctype="multipart/form-data">
+          <div class="file-input-wrapper">
+            <input type="file" id="imageInput" name="file" accept="image/*" required onchange="updateFileName(this, 'imageName')" />
+            <label for="imageInput" class="file-input-label">
+              📁 Choose Image File
+            </label>
+            <div class="file-name" id="imageName"></div>
+          </div>
+          <button type="submit">🚀 Detect Image</button>
+          <div class="hint">✓ Supports: JPG, PNG, WebP</div>
+        </form>
+      </div>
+
+      <!-- Video Upload Card -->
+      <div class="card">
+        <div class="card-icon">🎥</div>
+        <h2>Video Detection</h2>
+        <p>Upload a video for frame-by-frame fire detection</p>
+
+        <form action="/detect-video" method="POST" enctype="multipart/form-data">
+          <div class="file-input-wrapper">
+            <input type="file" id="videoInput" name="file" accept="video/*" required onchange="updateFileName(this, 'videoName')" />
+            <label for="videoInput" class="file-input-label">
+              📁 Choose Video File
+            </label>
+            <div class="file-name" id="videoName"></div>
+          </div>
+          <button type="submit">🚀 Detect Video</button>
+          <div class="hint">✓ Supports: MP4, MOV, AVI (processing may take time)</div>
+        </form>
+      </div>
+
+      <!-- Live Camera Card -->
+      <div class="card">
+        <div class="card-icon">📹</div>
+        <h2>Live Camera</h2>
+        <p>Real-time fire detection using your laptop camera</p>
+
+        <form action="/live-camera" method="GET">
+          <button type="submit">🚀 Start Live Detection</button>
+          <div class="hint">✓ Real-time processing with instant alerts</div>
+        </form>
+      </div>
+    </div>
+
+  <script>
+    function updateFileName(input, elementId) {
+      const fileName = input.files[0]?.name || '';
+      const element = document.getElementById(elementId);
+      element.textContent = fileName ? `Selected: ${fileName}` : '';
+    }
+  </script>
+</body>
+</html>

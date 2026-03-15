@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Fire Detection - Camera</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .header {
+      text-align: center;
+      color: white;
+      margin-bottom: 30px;
+      animation: slideDown 0.8s ease;
+    }
+
+    .header h1 {
+      font-size: 2.5em;
+      margin-bottom: 10px;
+      text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+    }
+
+    @keyframes slideDown {
+      from {
+        transform: translateY(-30px);
+        opacity: 0;
+      }
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+
+    .content {
+      display: grid;
+      grid-template-columns: 1fr 300px;
+      gap: 20px;
+    }
+
+    .video-box {
+      background: white;
+      border-radius: 15px;
+      padding: 20px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      animation: fadeIn 0.8s ease;
+    }
+
+    .video-box img {
+      width: 100%;
+      border-radius: 10px;
+      border: 2px solid #667eea;
+    }
+
+    .controls-box {
+      background: white;
+      border-radius: 15px;
+      padding: 20px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      animation: fadeIn 1s ease;
+      height: fit-content;
+    }
+
+    .controls-box h3 {
+      color: #333;
+      margin-bottom: 20px;
+      font-size: 1.3em;
+    }
+
+    .control-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 30px;
+    }
+
+    button {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 0.95em;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+    }
+
+    button:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 15px 35px rgba(102, 126, 234, 0.6);
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .detection-stats {
+      background: #f8f9ff;
+      border-left: 4px solid #667eea;
+      padding: 15px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+
+    .stat-item {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      color: #333;
+    }
+
+    .stat-label {
+      font-weight: 600;
+    }
+
+    .stat-value {
+      color: #667eea;
+      font-weight: bold;
+      font-size: 1.1em;
+    }
+
+    .detection-list {
+      max-height: 300px;
+      overflow-y: auto;
+    }
+
+    .detection-item {
+      background: #e8edff;
+      padding: 10px;
+      margin-bottom: 8px;
+      border-radius: 6px;
+      font-size: 0.9em;
+    }
+
+    .detection-item .class {
+      font-weight: 600;
+      color: #667eea;
+    }
+
+    .detection-item .confidence {
+      color: #764ba2;
+    }
+
+    .status {
+      padding: 10px;
+      border-radius: 6px;
+      text-align: center;
+      margin-bottom: 15px;
+      font-weight: 600;
+    }
+
+    .status.active {
+      background: #d4edda;
+      color: #155724;
+    }
+
+    .status.inactive {
+      background: #f8d7da;
+      color: #721c24;
+    }
+
+    .back-btn {
+      display: inline-block;
+      margin-top: 20px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      text-decoration: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      text-align: center;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .content {
+        grid-template-columns: 1fr;
+      }
+
+      .header h1 {
+        font-size: 1.8em;
+      }
+
+      .controls-box {
+        height: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🎥 Live Fire Detection</h1>
+      <p>Real-time detection using your laptop camera</p>
+    </div>
+
+    <div class="content">
+      <div class="video-box">
+        <img id="videoFeed" src="/video-feed" alt="Live Camera Feed" />
+      </div>
+
+      <div class="controls-box">
+        <h3>Controls</h3>
+        
+        <div class="status inactive" id="status">
+          ⚪ Camera Stopped
+        </div>
+
+        <div class="control-buttons">
+          <button id="startBtn" onclick="startCamera()">▶️ Start Camera</button>
+          <button id="stopBtn" onclick="stopCamera()" disabled>⏹️ Stop Camera</button>
+        </div>
+
+        <div class="detection-stats">
+          <div class="stat-item">
+            <span class="stat-label">Fires Detected:</span>
+            <span class="stat-value" id="fireCount">0</span>
+          </div>
+        </div>
+
+        <h4 style="color: #333; margin-bottom: 10px;">Recent Detections:</h4>
+        <div class="detection-list" id="detectionList">
+          <div style="color: #999; text-align: center;">No detections yet</div>
+        </div>
+
+        <a href="/" class="back-btn">← Back to Home</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function startCamera() {
+      try {
+        const response = await fetch('/start-camera', { method: 'POST' });
+        const data = await response.json();
+        
+        if (response.ok) {
+          document.getElementById('startBtn').disabled = true;
+          document.getElementById('stopBtn').disabled = false;
+          document.getElementById('status').textContent = '🟢 Camera Running';
+          document.getElementById('status').classList.remove('inactive');
+          document.getElementById('status').classList.add('active');
+          startDetectionUpdates();
+        } else {
+          alert('Error: ' + data.message);
+        }
+      } catch (error) {
+        alert('Error starting camera: ' + error);
+      }
+    }
+
+    async function stopCamera() {
+      try {
+        const response = await fetch('/stop-camera', { method: 'POST' });
+        const data = await response.json();
+        
+        if (response.ok) {
+          document.getElementById('startBtn').disabled = false;
+          document.getElementById('stopBtn').disabled = true;
+          document.getElementById('status').textContent = '⚪ Camera Stopped';
+          document.getElementById('status').classList.remove('active');
+          document.getElementById('status').classList.add('inactive');
+          document.getElementById('fireCount').textContent = '0';
+          document.getElementById('detectionList').innerHTML = '<div style="color: #999; text-align: center;">No detections yet</div>';
+        } else {
+          alert('Error: ' + data.message);
+        }
+      } catch (error) {
+        alert('Error stopping camera: ' + error);
+      }
+    }
+
+    function startDetectionUpdates() {
+      const updateInterval = setInterval(async () => {
+        if (document.getElementById('stopBtn').disabled) {
+          clearInterval(updateInterval);
+          return;
+        }
+
+        try {
+          const response = await fetch('/get-detections');
+          const data = await response.json();
+          
+          if (data.count > 0) {
+            document.getElementById('fireCount').textContent = data.count;
+            
+            let html = '';
+            data.detections.forEach(detection => {
+              html += `<div class="detection-item">
+                <span class="class">${detection.class}</span><br/>
+                <span class="confidence">Confidence: ${(detection.confidence * 100).toFixed(1)}%</span>
+              </div>`;
+            });
+            document.getElementById('detectionList').innerHTML = html;
+          }
+        } catch (error) {
+          console.error('Error fetching detections:', error);
+        }
+      }, 500);
+    }
+  </script>
+</body>
+</html>
