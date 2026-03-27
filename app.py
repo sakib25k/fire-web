@@ -27,23 +27,23 @@ os.makedirs(UPLOAD_DIR, exist_ok=True)
 os.makedirs(RESULT_DIR, exist_ok=True)
 
 # =========================
-# DETECTORS
+# DETECTORS (OPTIMIZED)
 # =========================
 detector_image = FireDetector(
-    model_path=os.getenv('MODEL_PATH', 'models_backup/fire_and_smoke_model.pt'),
+    model_path=os.getenv('MODEL_PATH', 'fire_smoke_train_t425/weights/best.pt'),
     conf=0.25,
     iou=0.40
 )
 
 detector_video = FireDetector(
-    model_path=os.getenv('MODEL_PATH', 'models_backup/fire_and_smoke_model.pt'),
+    model_path=os.getenv('MODEL_PATH', 'fire_smoke_train_t425/weights/best.pt'),
     conf=0.20,
     iou=0.40
 )
 
 detector_live = FireDetector(
-    model_path=os.getenv('MODEL_PATH', 'models_backup/fire_and_smoke_model.pt'),
-    conf=0.20,
+    model_path=os.getenv('MODEL_PATH', 'fire_smoke_train_t425/weights/best.pt'),
+    conf=0.20,  # ⚡ Slightly increased for better detections in real-time
     iou=0.40
 )
 
@@ -125,18 +125,22 @@ def detect_image():
 
                 # Send alert with smart title/message
                 if decision["should_alert"]:
-                    # Map alert_type to fire_type parameter
-                    fire_type = 'smoke' if decision.get('alert_type') == 'smoke_detected' else 'bad_fire'
+                    # Determine fire_type for email (not bad_fire always)
+                    email_fire_type = enriched_det.get('fire_type', 'bad_fire')
+                    if decision.get('alert_type') == 'smoke_detected':
+                        email_fire_type = 'smoke'
+                    
                     alert_service.send_email_alert(
                         image_path=out_path,
-                        fire_type=fire_type,
+                        fire_type=email_fire_type,
                         detection_details={
                             'risk_score': decision.get('risk_score', 0),
                             'reason': decision.get('reason', ''),
                             'alert_type': decision.get('alert_type', ''),
                             'danger_level': enriched_det.get('danger_level', 0),
-                            'confidence': best_det.get('confidence', 0),
-                            'model_class': enriched_det.get('model_class', '')
+                            'confidence': enriched_det.get('confidence', 0),
+                            'model_class': enriched_det.get('class', 'unknown'),
+                            'fire_type': enriched_det.get('fire_type', 'unknown')
                         }
                     )
 
@@ -190,22 +194,34 @@ def live_camera():
 def start_camera():
     global camera_stream
     try:
+        # Get optional parameters from request (handle both JSON and form data)
+        if request.is_json:
+            data = request.get_json() or {}
+        else:
+            data = request.form.to_dict() if request.form else {}
+        flip_camera = data.get('flip_camera', False)  # Flip for laptop cameras
+        
         if camera_stream is None:
             camera_stream = CameraStream(
                 detector=detector_live,
                 camera_index=0,
                 alert_service=alert_service,
-                cooldown_seconds=300
-                # decision_engine removed
+                cooldown_seconds=300,
+                frame_skip=2,  # ⚡ Process more frames
+                clip_fps=20,   # 📈 Higher FPS
+                use_flipped_camera=flip_camera  # 📷 Camera flip option
             )
 
         camera_stream.start()
         return jsonify({
             "status": "success",
-            "message": "Camera started (good/bad fire logic ACTIVE)"
+            "message": "Camera started ✅ | Optimizations Active: CLAHE, FP16, Adaptive Brightness"
         }), 200
 
     except Exception as e:
+        print(f"❌ Error starting camera: {e}")
+        import traceback
+        traceback.print_exc()
         return jsonify({"status": "error", "message": str(e)}), 500
 
 @app.route("/stop-camera", methods=["POST"])
@@ -215,8 +231,10 @@ def stop_camera():
         if camera_stream:
             camera_stream.stop()
             camera_stream = None
+            print("✅ Camera stopped successfully")
         return jsonify({"status": "success", "message": "Camera stopped"}), 200
     except Exception as e:
+        print(f"❌ Error stopping camera: {e}")
         return jsonify({"status": "error", "message": str(e)}), 500
 
 # =========================

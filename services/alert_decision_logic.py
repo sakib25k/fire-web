@@ -39,21 +39,33 @@ class AlertDecisionLogic:
         fuzzy_inputs = detection.get('fuzzy_inputs', {})
         
         # =========================================
-        # RULE 1: Model says BAD_FIRE → EMAIL NOW
+        # RULE 1: Bad fire / smoke based on semantic fire_type + model_class
         # =========================================
-        if any(keyword in model_class for keyword in ['bad', 'fire', 'flame', 'dangerous', 'blaze']):
-            if 'good' not in model_class:  # Not "good_fire"
-                return {
-                    'should_alert': True,
-                    'reason': f'Model detected: {model_class} (confidence: {model_confidence:.1%})',
-                    'alert_type': 'model_bad_fire',
-                    'risk_score': 95  # Always high risk for bad_fire detection
-                }
-        
+        bad_keywords = ['bad_fire', 'danger', 'dangerous', 'blaze']
+
+        # Explicit smoke handling: prefer dedicated smoke_detected alert
+        if fire_type == 'smoke' or 'smoke' in model_class:
+            return {
+                'should_alert': True,
+                'reason': f'Smoke detected by model (confidence: {model_confidence:.1%}, danger: {danger_level:.0f})',
+                'alert_type': 'smoke_detected',
+                'risk_score': max(70, danger_level * 1.5, model_confidence * 100)
+            }
+
+        # Bad fire handling
+        if fire_type == 'bad_fire' or any(keyword in model_class for keyword in bad_keywords):
+            return {
+                'should_alert': True,
+                'reason': f'Model detected: {model_class} (confidence: {model_confidence:.1%}) | fire_type: {fire_type}',
+                'alert_type': 'model_bad_fire',
+                'risk_score': max(60, danger_level, model_confidence * 100)
+            }
+
         # =========================================
-        # RULE 2: Model says GOOD_FIRE → VERIFY
+        # RULE 2: Model says GOOD_FIRE or soft fire -> VERIFY
         # =========================================
-        if 'good' in model_class or 'campfire' in model_class or 'safe' in model_class:
+        good_keywords = ['good_fire', 'campfire', 'safe', 'controlled']
+        if fire_type == 'good_fire' or any(keyword in model_class for keyword in good_keywords):
             # Verify with fuzzy logic, area, and other factors
             
             # Sub-check 2a: Fuzzy Logic says bad? → Alert

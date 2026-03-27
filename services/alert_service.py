@@ -16,12 +16,6 @@ class AlertService:
         self.sender_password = os.getenv("SENDER_PASSWORD")
         self.alert_email = os.getenv("ALERT_EMAIL")
         
-        # WhatsApp Configuration (Twilio)
-        self.twilio_account = os.getenv("TWILIO_ACCOUNT_SID", "")
-        self.twilio_token = os.getenv("TWILIO_AUTH_TOKEN", "")
-        self.twilio_whatsapp_number = os.getenv("TWILIO_WHATSAPP_NUMBER", "")
-        self.receiver_whatsapp_number = os.getenv("RECEIVER_WHATSAPP_NUMBER", "")
-        
         # Alert directory
         self.alert_dir = "static/alerts"
         os.makedirs(self.alert_dir, exist_ok=True)
@@ -46,16 +40,6 @@ class AlertService:
         self.cooldown_duration = self.cooldown_map.get(self.email_trigger_mode, 60)
         self.last_email_sent_time = 0  # Track last email time (timestamp)
         self.last_alert_time = {}  # Track last alert time per type (timestamp)
-        
-        # Try to import Twilio if credentials provided
-        self.twilio_client = None
-        if self.twilio_account and self.twilio_token:
-            try:
-                from twilio.rest import Client
-                self.twilio_client = Client(self.twilio_account, self.twilio_token)
-            except ImportError:
-                print("⚠️ Twilio not available. Install with: pip install twilio")
-                self.twilio_client = None
     
     def save_screenshot(self, frame):
         """
@@ -209,11 +193,11 @@ class AlertService:
                                 </tr>
                                 <tr style="background: #f5f5f5;">
                                     <td style="padding: 10px; border-bottom: 1px solid #ddd;"><strong>Confidence:</strong></td>
-                                    <td style="padding: 10px; border-bottom: 1px solid #ddd;">{detection_details.get('confidence', 'N/A')} ({detection_details.get('confidence', 0) * 100:.1f}%)</td>
+                                    <td style="padding: 10px; border-bottom: 1px solid #ddd;">{detection_details.get('confidence', 0):.2f} ({detection_details.get('confidence', 0) * 100:.1f}%)</td>
                                 </tr>
                                 <tr>
                                     <td style="padding: 10px; border-bottom: 1px solid #ddd;"><strong>Danger Level:</strong></td>
-                                    <td style="padding: 10px; border-bottom: 1px solid #ddd; font-weight: bold; color: {alert_color};">{detection_details.get('danger_level', 'N/A')}/100</td>
+                                    <td style="padding: 10px; border-bottom: 1px solid #ddd; font-weight: bold; color: {alert_color};">{detection_details.get('danger_level', 0):.1f}/100</td>
                                 </tr>
                             </table>
                             
@@ -427,52 +411,7 @@ class AlertService:
             print(f"❌ Error sending decision alert email: {e}")
             return False
     
-    def send_whatsapp_alert(self, image_path, fire_type='bad_fire'):
-        """
-        Send WhatsApp alert with fire detection image using Twilio
-        image_path: path to the saved fire screenshot
-        fire_type: 'bad_fire', 'good_fire', or 'smoke'
-        """
-        if not self.twilio_client:
-            print("⚠️ WhatsApp not configured. Missing Twilio credentials.")
-            return False
-        
-        if not self.twilio_whatsapp_number or not self.receiver_whatsapp_number:
-            print("⚠️ WhatsApp numbers not configured. Set TWILIO_WHATSAPP_NUMBER and RECEIVER_WHATSAPP_NUMBER")
-            return False
-        
-        try:
-            # Customize message based on fire type
-            if fire_type == 'bad_fire':
-                message_text = "🔴 ALERT! Dangerous fire detected! Immediate action required."
-            elif fire_type == 'good_fire':
-                message_text = "🟢 INFO: Safe/controlled fire detected."
-            else:  # smoke
-                message_text = "🟠 INFO: Smoke detected by the monitoring system."
-            
-            if image_path and os.path.exists(image_path):
-                # Send message with image
-                with open(image_path, 'rb') as media:
-                    message = self.twilio_client.messages.create(
-                        body=message_text,
-                        from_=f"whatsapp:{self.twilio_whatsapp_number}",
-                        to=f"whatsapp:{self.receiver_whatsapp_number}",
-                        media_url=f"file://{os.path.abspath(image_path)}"
-                    )
-            else:
-                # Send text-only message
-                message = self.twilio_client.messages.create(
-                    body=message_text,
-                    from_=f"whatsapp:{self.twilio_whatsapp_number}",
-                    to=f"whatsapp:{self.receiver_whatsapp_number}"
-                )
-            
-            print(f"✅ WhatsApp alert sent ({fire_type}) to {self.receiver_whatsapp_number}")
-            return True
-        except Exception as e:
-            print(f"❌ Error sending WhatsApp alert: {e}")
-            return False
-    
+
     def can_alert(self, alert_key="fire"):
         """
         Check if alert is allowed based on cooldown

@@ -256,7 +256,13 @@
   <script>
     async function startCamera() {
       try {
-        const response = await fetch('/start-camera', { method: 'POST' });
+        const response = await fetch('/start-camera', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({flip_camera: false})
+        });
         const data = await response.json();
         
         if (response.ok) {
@@ -276,7 +282,13 @@
 
     async function stopCamera() {
       try {
-        const response = await fetch('/stop-camera', { method: 'POST' });
+        const response = await fetch('/stop-camera', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({})
+        });
         const data = await response.json();
         
         if (response.ok) {

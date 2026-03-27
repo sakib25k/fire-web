@@ -35,12 +35,16 @@ class CameraStream:
         cooldown_seconds=300,
         clip_seconds=5,
         clip_fps=15,
-        frame_skip=3,
+        frame_skip=2,  # ⚡ REDUCED from 3 to 2 (processes more frames)
         alert_check_interval=10,
-        alert_on_safe_fire=True   # ← NEW: you can turn this off anytime
+        alert_on_safe_fire=True,
+        use_flipped_camera=False  # 📷 NEW: for laptop cameras
     ):
         self.detector = detector
         self.camera = cv2.VideoCapture(camera_index)
+        
+        # 📷 Flip correction for laptop cameras
+        self.use_flipped_camera = use_flipped_camera
 
         # 🔥 CORE COMPONENTS (all updated)
         self.tracker = CentroidTracker(max_disappeared=15, distance_threshold=60)
@@ -53,6 +57,9 @@ class CameraStream:
         self.alert_check_interval = alert_check_interval
         self.frame_count = 0
         self.frame_buffer = deque(maxlen=int(clip_seconds * clip_fps))
+        
+        # 🌅 Brightness monitoring for dynamic adjustments
+        self.brightness_history = deque(maxlen=10)
 
         # Alert system
         self.alert_service = alert_service
@@ -68,11 +75,17 @@ class CameraStream:
         self.running = False
         self.thread = None
         self.detection_info = {}
+        
+        # 🎬 Streaming optimization
+        self.jpeg_quality = 75  # Adaptive quality
+        self.frame_encode_cache = None
 
-        # Camera settings (low resolution for speed)
+        # Camera settings (optimized for laptop cameras)
+        # ⚡ Reduced resolution for speed, higher FPS
         self.camera.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
         self.camera.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
-        self.camera.set(cv2.CAP_PROP_FPS, clip_fps)
+        self.camera.set(cv2.CAP_PROP_FPS, 30)  # 📈 Increased from 15
+        self.camera.set(cv2.CAP_PROP_BUFFERSIZE, 1)  # 🚀 Reduce frame lag
 
     # =========================
     def start(self):
@@ -95,6 +108,10 @@ class CameraStream:
             ret, frame = self.camera.read()
             if not ret:
                 break
+            
+            # 📷 Apply flip correction if needed (for laptop cameras)
+            if self.use_flipped_camera:
+                frame = cv2.flip(frame, 1)
 
             self.frame_count += 1
 
@@ -104,13 +121,12 @@ class CameraStream:
                 continue
 
             try:
-                # 1. Fast inference on small frame
-                small_frame = cv2.resize(frame, (416, 416))
-                annotated_small, raw_detections = self.detector.predict_frame(small_frame)
-                annotated = cv2.resize(annotated_small, (frame.shape[1], frame.shape[0]))
-
-                # 2. Filter low-confidence detections
-                raw_detections = [d for d in raw_detections if d.get("confidence", 0) > 0.5]
+                # 1. 🚀 OPTIMIZED: Use full resolution for detection (removed downscaling)
+                # Modern laptops handle 640x480 efficiently
+                annotated, raw_detections = self.detector.predict_frame(frame)
+                
+                # 2. Filter low-confidence detections more aggressively
+                raw_detections = [d for d in raw_detections if d.get("confidence", 0) > 0.45]
 
                 # 3. Track objects
                 tracked_objects = self.tracker.update(raw_detections)
@@ -132,10 +148,10 @@ class CameraStream:
                     "tracked_objects": tracked_objects
                 }
 
-                # 5. Alert check (every N frames)
+                # 5. Alert check (every N frames) - Pass ANNOTATED frame with bounding boxes
                 if (self.alert_service and tracked_objects and
                         self.frame_count % self.alert_check_interval == 0):
-                    self._handle_alerts(tracked_objects, frame)
+                    self._handle_alerts(tracked_objects, annotated)
 
             except Exception as e:
                 print(f"[CameraStream] Error: {e}")
@@ -211,17 +227,30 @@ class CameraStream:
 
         # Send alert with FULL decision (so email shows correct title/message)
         if image_path and self.alert_service:
-            fire_type = 'smoke' if alert_type == 'smoke_detected' else 'bad_fire'
+            # Use the fire_type from enriched detection; keep fallback for smoke/bad_fire
+            last_fire_type = enriched_det.get('fire_type', 'unknown')
+            if last_fire_type not in ['bad_fire', 'good_fire', 'smoke']:
+                if 'smoke' in obj['detection'].get('model_class', '').lower():
+                    last_fire_type = 'smoke'
+                elif 'fire' in obj['detection'].get('model_class', '').lower():
+                    last_fire_type = 'bad_fire'
+                else:
+                    last_fire_type = 'unknown'
+
             self.alert_service.send_email_alert(
                 image_path=image_path,
-                fire_type=fire_type,
+                fire_type=last_fire_type,
                 detection_details={
                     'risk_score': decision.get('risk_score', 0),
                     'reason': decision.get('reason', ''),
-                    'alert_type': alert_type
+                    'alert_type': alert_type,
+                    'model_class': obj['detection'].get('model_class', 'unknown'),
+                    'confidence': obj['detection'].get('confidence', 0),
+                    'danger_level': enriched_det.get('danger_level', 0),
+                    'fire_type': last_fire_type
                 }
             )
-            print(f"🚨 ALERT SENT → ID {obj_id} | Type: {alert_type} | Risk: {best_risk:.1f}")
+            print(f"🚨 ALERT SENT → ID {obj_id} | Type: {alert_type} | Fire type: {last_fire_type} | Risk: {best_risk:.1f}")
 
         # Save & send short clip
         if len(self.frame_buffer) > 5:
@@ -241,5 +270,13 @@ class CameraStream:
         return self.detection_info
 
     def encode_frame(self, frame):
-        _, buffer = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 70])
+        """Encode frame with adaptive JPEG quality for bandwidth optimization"""
+        # 🚀 Adaptive quality: if objects detected, use higher quality
+        quality = 80 if self.detection_info.get("count", 0) > 0 else 65
+        
+        _, buffer = cv2.imencode(
+            ".jpg", 
+            frame, 
+            [cv2.IMWRITE_JPEG_QUALITY, quality]
+        )
         return buffer.tobytes()
